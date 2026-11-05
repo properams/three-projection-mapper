@@ -38,6 +38,12 @@ export interface WindowSyncConfig {
 
   /** This window's role (default: WINDOW_SYNC_MODE.CONTROLLER) */
   mode?: WINDOW_SYNC_MODE;
+
+  /**
+   * Controller only. Projectors get no state until this settles, for a host that sets the mapper's
+   * size or calibration after constructing it, such as from a saved source. Omit it to answer at once.
+   */
+  ready?: Promise<unknown>;
 }
 
 export class WindowSync {
@@ -54,12 +60,18 @@ export class WindowSync {
   private surfacesChangedUnsubscribe: (() => void) | null = null;
   private onProjectorReadyCallbacks: Array<() => void> = [];
   private onProjectorCloseCallbacks: Array<() => void> = [];
+  /** Held false while a ready promise is pending, so a projector is never sent a mapper about to be replaced. */
+  private answersProjectors = false;
 
   constructor(mapper: ProjectionMapper, config: WindowSyncConfig = {}) {
     const {
       channelName = 'projection-mapper-sync',
       mode = WINDOW_SYNC_MODE.CONTROLLER,
+      ready,
     } = config;
+    if (ready && mode !== WINDOW_SYNC_MODE.CONTROLLER) {
+      throw new Error('WindowSync: ready is a controller option, a projector always takes what it is sent');
+    }
 
     this.mapper = mapper;
     this.mode = mode;
@@ -70,6 +82,8 @@ export class WindowSync {
 
     if (mode === WINDOW_SYNC_MODE.CONTROLLER) {
       this.setupControllerSync();
+      if (ready) void this.announceWhenReady(ready);
+      else this.announceReady();
     } else if (mode === WINDOW_SYNC_MODE.PROJECTOR) {
       this.setupProjectorSync();
     }
@@ -104,22 +118,36 @@ export class WindowSync {
       this.onProjectorReadyCallbacks.forEach(cb => cb());
     });
 
-    // Send full state when requested
+    // Send full state when requested. Ignored until announceReady, which makes an open projector ask again
     this.eventChannel.on(ProjectionEventType.REQUEST_FULL_STATE, () => {
+      if (!this.answersProjectors) return;
       console.log('[WindowSync] Controller received REQUEST_FULL_STATE, sending state...');
       this.eventChannel.emit(ProjectionEventType.FULL_STATE_SYNC, {
         state: this.getFullState(),
       });
     });
 
-    // Announce controller ready
-    this.eventChannel.emit(ProjectionEventType.CONTROLLER_READY, {});
-
     // Window close callback
     this.windowManager.onProjectorClose(() => {
       this.updateConnectionStatus(false);
       this.onProjectorCloseCallbacks.forEach(cb => cb());
     });
+  }
+
+  private async announceWhenReady(ready: Promise<unknown>): Promise<void> {
+    try {
+      await ready;
+    } catch (error) {
+      // A failed restore still leaves a mapper worth showing, where waiting would leave the projector empty
+      console.error('[WindowSync] ready rejected, answering projectors with the current state', error);
+    }
+    this.announceReady();
+  }
+
+  // An open projector re-requests the full state when it hears this, which is how one that asked early is answered
+  private announceReady(): void {
+    this.answersProjectors = true;
+    this.eventChannel.emit(ProjectionEventType.CONTROLLER_READY, {});
   }
 
   /**

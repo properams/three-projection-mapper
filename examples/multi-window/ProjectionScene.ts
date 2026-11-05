@@ -19,6 +19,8 @@ export class ProjectionScene {
   private readonly blueLight: THREE.PointLight;
   private readonly lensShiftY: number;
   private model: THREE.Object3D | null = null;
+  /** Settles once the model is in the scene, or once its load has failed. */
+  public readonly modelLoaded: Promise<void>;
 
   constructor(config: ProjectionSceneConfig) {
     const { width, height, aspect = 1920 / 1080, throwRatio = 1.65, lensShiftY = 1.0 } = config;
@@ -34,7 +36,7 @@ export class ProjectionScene {
     this.redLight = redLight;
     this.blueLight = blueLight;
     this.addGrid();
-    this.loadModel();
+    this.modelLoaded = this.loadModel();
 
     this.renderTarget = new THREE.WebGLRenderTarget(width, height, {
       minFilter: THREE.LinearFilter,
@@ -94,7 +96,7 @@ export class ProjectionScene {
     this.scene.add(grid);
   }
 
-  private loadModel(): void {
+  private loadModel(): Promise<void> {
     //@ts-ignore
     const base = import.meta.env.BASE_URL;
     const texLoader = new THREE.TextureLoader();
@@ -119,7 +121,7 @@ export class ProjectionScene {
 
     const loader = new OBJLoader();
     //@ts-ignore
-    loader.load(`${base}bergi.obj`, (obj: THREE.Object3D) => {
+    return loader.loadAsync(`${base}bergi.obj`).then((obj: THREE.Object3D) => {
       obj.traverse((child) => {
         if ((child as THREE.Mesh).isMesh) {
           (child as THREE.Mesh).material = concreteMat;
@@ -134,7 +136,9 @@ export class ProjectionScene {
       obj.rotation.y -= Math.PI / 2.0;
       this.scene.add(obj);
       this.model = obj;
-    });
+    })
+      // The projector window never awaits this, so a failed load is reported here rather than left unhandled
+      .catch((error: unknown) => console.error('[ProjectionScene] model failed to load', error));
   }
 
   public animate(t: number): void {

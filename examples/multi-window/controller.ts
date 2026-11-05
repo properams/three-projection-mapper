@@ -18,7 +18,9 @@ const bufferResolution = {
 };
 const projectionScene = new ProjectionScene({ width: bufferResolution.width, height: bufferResolution.height });
 const mapper = new ProjectionMapper(renderer, projectionScene.getTexture(), { appId: MUTLI_WINDOW_CONFIG.appId });
-const sync = new WindowSync(mapper, { mode: WINDOW_SYNC_MODE.CONTROLLER });
+// The projector is answered once this window's scene stands. A host that restores a saved source
+// passes that restore instead, so a projector is never sent a mapper about to be resized for it
+const sync = new WindowSync(mapper, { mode: WINDOW_SYNC_MODE.CONTROLLER, ready: projectionScene.modelLoaded });
 
 const gui = new ProjectionMapperGUI(mapper, {
   title: 'Controller',

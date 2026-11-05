@@ -463,6 +463,26 @@ served from one origin are two apps, so they need *different* ids even though
 neither has a second window. You can omit it only when yours is the sole app on
 that origin.
 
+**Pass `ready` when the controller sets itself up after the mapper exists.** A
+controller answers a projector the moment `WindowSync` is constructed. If your
+app then loads something that changes the mapper, such as a saved source that
+resizes the canvas or recreates the mapper, the projector briefly shows the first
+answer applied to its own picture, and the output looks distorted until the second
+answer arrives. Hand `WindowSync` the promise of that setup and it stays silent
+until it settles:
+
+```typescript
+const sync = new WindowSync(mapper, {
+  mode: WINDOW_SYNC_MODE.CONTROLLER,
+  ready: restoreSavedSource(), // the projector is answered once this settles
+});
+```
+
+A projector that asked in the meantime is answered as soon as the promise
+settles. If it rejects, the error is logged and the projector gets the current
+state, so a failed load never leaves the output empty. `ready` is a controller
+option. A projector given one throws.
+
 Put the shared values in one config module both windows import:
 
 ```typescript
@@ -757,6 +777,12 @@ sync.onProjectorReady(() => console.log('Projector connected'));
 // Projector
 const sync = new WindowSync(mapper, { mode: WINDOW_SYNC_MODE.PROJECTOR });
 ```
+
+| Option        | Description                                                                         |
+| ------------- | ----------------------------------------------------------------------------------- |
+| `mode`        | `WINDOW_SYNC_MODE.CONTROLLER` (default) or `WINDOW_SYNC_MODE.PROJECTOR`             |
+| `channelName` | `BroadcastChannel` name, default `'projection-mapper-sync'`                         |
+| `ready`       | Controller only. A promise the controller waits on before it answers any projector |
 
 | Method                       | Description                     |
 | ---------------------------- | ------------------------------- |
