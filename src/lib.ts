@@ -17,6 +17,7 @@ export {
   DEFAULT_UV_RECT,
   WORLD_PLANE_HEIGHT,
   POLYGON_HANDLE_STYLE,
+  WHEEL_ZOOM,
   planeSizeFor,
   type ImageSettings,
   type EdgeMaskSettings,
