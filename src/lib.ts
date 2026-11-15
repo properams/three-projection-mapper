@@ -16,6 +16,7 @@ export {
   DEFAULT_EDGE_MASK,
   DEFAULT_UV_RECT,
   WORLD_PLANE_HEIGHT,
+  POLYGON_HANDLE_STYLE,
   planeSizeFor,
   type ImageSettings,
   type EdgeMaskSettings,
