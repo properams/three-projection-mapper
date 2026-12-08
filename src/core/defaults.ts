@@ -165,6 +165,27 @@ export const DEFAULT_POLYGON_MASK_SETTINGS: Readonly<PolygonMaskSettings> = {
  * A surface's outline is drawn in one of three states: the selected surface
  * (active), the one under the cursor (hover), or any other surface (inactive).
  */
+/** The colours of the warp handles and outlines; an app can set them with setHandleColors before it builds surfaces */
+export interface HandleColors {
+  cornerColor: string;
+  scaleColor: string;
+  gridColor: string;
+  outlineColor: string;
+  inactiveOutlineColor: string;
+  hoverOutlineColor: string;
+  selectedColor: string;
+}
+
+const HANDLE_COLOR_KEYS: readonly (keyof HandleColors)[] = [
+  'cornerColor',
+  'scaleColor',
+  'gridColor',
+  'outlineColor',
+  'inactiveOutlineColor',
+  'hoverOutlineColor',
+  'selectedColor',
+];
+
 export const WARP_HANDLE_STYLE = {
   cornerPointPixelRadius: 20,
   gridPointPixelRadius: 15,
@@ -188,7 +209,25 @@ export const WARP_HANDLE_STYLE = {
   /** The handle the arrow keys move: brighter and larger, so it reads at a glance */
   selectedColor: 'hsl(48, 100%, 62%)',
   selectedScale: 1.4,
-} as const;
+};
+
+/**
+ * Set the handle and outline colours (any CSS colour three.js accepts). Applies to surfaces built afterwards and to
+ * every later state change; unknown keys and non-string values are ignored. Returns the colours now in use.
+ */
+export function setHandleColors(colors: Partial<HandleColors>): HandleColors {
+  for (const key of HANDLE_COLOR_KEYS) {
+    const value = colors[key];
+    if (typeof value === 'string' && value.length > 0) WARP_HANDLE_STYLE[key] = value;
+  }
+  return getHandleColors();
+}
+
+export function getHandleColors(): HandleColors {
+  const out = {} as HandleColors;
+  for (const key of HANDLE_COLOR_KEYS) out[key] = WARP_HANDLE_STYLE[key];
+  return out;
+}
 
 /**
  * Keyboard nudging of the selected warp handle.
